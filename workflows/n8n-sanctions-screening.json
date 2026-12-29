@@ -1,0 +1,86 @@
+{
+  "name": "ComplianceAPIs Automated Sanctions Screening",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "screen-onboarding",
+        "responseMode": "lastNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Onboarding Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://compliance-data-provider.p.rapidapi.com/v1/screen/entity",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-rapidapi-key", "value": "={{ $env.RAPIDAPI_KEY }}" },
+            { "name": "x-rapidapi-host", "value": "compliance-data-provider.p.rapidapi.com" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_id: $json.body.case_id, name: $json.body.name, entity_type: $json.body.entity_type || 'Any', birth_year: $json.body.birth_year, country: $json.body.country, min_score: 0.65 }) }}"
+      },
+      "id": "screen-http",
+      "name": "Screen with ComplianceAPIs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "conditions": [
+                  { "leftValue": "={{ $json.is_match }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true" } }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "EscalateReview"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  { "leftValue": "={{ $json.risk_level }}", "rightValue": "LOW", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "FalsePositiveLog"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  { "leftValue": "={{ $json.risk_level }}", "rightValue": "CLEAR", "operator": { "type": "string", "operation": "equals" } }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "ClearApprove"
+            }
+          ]
+        }
+      },
+      "id": "triage-switch",
+      "name": "Triage Disposition Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [740, 300]
+    }
+  ],
+  "connections": {
+    "Onboarding Webhook": {
+      "main": [[{ "node": "Screen with ComplianceAPIs", "type": "main", "index": 0 }]]
+    },
+    "Screen with ComplianceAPIs": {
+      "main": [[{ "node": "Triage Disposition Router", "type": "main", "index": 0 }]]
+    }
+  }
+}

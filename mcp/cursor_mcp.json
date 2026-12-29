@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "complianceapis": {
+      "url": "https://compliance-data-provider.p.rapidapi.com/v1/mcp",
+      "headers": {
+        "x-rapidapi-key": "YOUR_RAPIDAPI_KEY",
+        "x-rapidapi-host": "compliance-data-provider.p.rapidapi.com"
+      }
+    }
+  }
+}

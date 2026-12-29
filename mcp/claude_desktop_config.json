@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "complianceapis": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.rapidapi.com",
+        "--header",
+        "x-api-host:compliance-data-provider.p.rapidapi.com",
+        "--header",
+        "x-api-key:YOUR_RAPIDAPI_KEY"
+      ]
+    }
+  }
+}

@@ -1,0 +1,1409 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ComplianceAPIs: Global Sanctions, AML, Export Control & KYB Screening API",
+    "version": "1.0.0",
+    "description": "Sub-100ms REST & Streamable HTTP MCP compliance screening API providing unified coverage across global sanctions, regulatory watchlists, export controls, regulatory debarments, disqualified directors, maritime designations, digital asset wallets, financial institution BICs, corporate domains, and ISO 17442 ownership registries. Features multilingual Latin/Cyrillic/Arabic transliteration, phonetic matching, false-positive DOB and entity-type conflict suppression, ISO 17442 LEI 50%-rule parent ownership traversal, FollowTheMoney (?format=ftm) output, ongoing monitoring delta feeds, and verifiable SHA-256 audit clearance certificates.",
+    "contact": {
+      "name": "ComplianceAPIs",
+      "url": "https://complianceapis.com",
+      "email": "info@complianceapis.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.complianceapis.com",
+      "description": "ComplianceAPIs Edge Gateway"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Sanctions & AML Screening",
+      "description": "Fuzzy, phonetic, transliterated, and exact-ID screening for individuals, organizations, vessels, and aircraft."
+    },
+    {
+      "name": "KYB Ownership (50% Rule)",
+      "description": "ISO 17442 LEI corporate hierarchy traversal for direct and ultimate parent sanctions exposure."
+    },
+    {
+      "name": "Crypto, Banking & Digital Identifiers",
+      "description": "O(log n) screening for blockchain wallets across major blockchains including BTC, ETH, TRX, USDT, SOL, XMR, LTC, plus ISO 9362 SWIFT/BIC codes, emails, and corporate domains."
+    },
+    {
+      "name": "Maritime Screening",
+      "description": "O(log n) maritime vessel screening by 7-digit IMO (with ISO check-digit validation and shadow-fleet flag history) and 9-digit MMSI."
+    },
+    {
+      "name": "Monitoring, Risk & Audit",
+      "description": "Service health checks, immutable compliance audit receipts, verifiable JSON/HTML clearance certificates, ongoing monitoring delta feeds, and ISO-2 jurisdiction risk profiles."
+    },
+    {
+      "name": "AI & MCP",
+      "description": "Streamable HTTP Model Context Protocol (JSON-RPC 2.0) endpoint for autonomous AI agent tool calls."
+    }
+  ],
+  "paths": {
+    "/v1/screen/entity": {
+      "post": {
+        "tags": [
+          "Sanctions & AML Screening"
+        ],
+        "operationId": "screen_entity",
+        "summary": "Screen a person, company, vessel, or aircraft against global sanctions & watchlists",
+        "description": "Primary AML/KYC screening endpoint. Searches unified global sanctions, export controls, regulatory debarment, disqualified directors, and maritime datasets using multilingual transliteration (Latin, Cyrillic, Arabic), phonetic consonant keys, and exact identifier lookup. Returns ranked matches, is_match boolean, explainable match_explanation.factors[], DOB/type false-positive conflict flags, secondary sanctions risk, crypto_wallets[], export licensing flags, listed_on/last_updated dates, and a verifiable audit_id receipt. Pass ?format=ftm for FollowTheMoney JSON format.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "ftm"
+              ],
+              "default": "standard"
+            },
+            "example": "standard",
+            "description": "Output schema: 'standard' (explainable compliance JSON) or 'ftm' (FollowTheMoney-compatible JSON with lowercase ISO-2 codes, programId, topics, match, target, and features)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "example": "kyc-case-2026-0042",
+                    "description": "Optional caller reference ID echoed back in the response for audit correlation."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200,
+                    "example": "Jane Doe",
+                    "description": "Full name of individual, company, vessel, or aircraft (Latin, Cyrillic, or Arabic script)."
+                  },
+                  "entity_type": {
+                    "type": "string",
+                    "enum": [
+                      "Individual",
+                      "Organization",
+                      "Vessel",
+                      "Aircraft",
+                      "Any"
+                    ],
+                    "default": "Any",
+                    "description": "Filter/boost matching by entity type and flag type conflicts."
+                  },
+                  "birth_date": {
+                    "type": "string",
+                    "example": "1984",
+                    "description": "Optional DOB (YYYY-MM-DD, YYYY-MM, or YYYY) used to boost true hits or suppress false positives."
+                  },
+                  "birth_year": {
+                    "type": "integer",
+                    "minimum": 1880,
+                    "maximum": 2026,
+                    "example": 1984,
+                    "description": "Optional 4-digit birth year for false-positive conflict detection (>=5y gap triggers LIKELY_FALSE_POSITIVE_DOB_CONFLICT)."
+                  },
+                  "country": {
+                    "type": "string",
+                    "example": "GB",
+                    "description": "Optional ISO 3166-1 alpha-2 code (e.g., GB, DE, US, FR) or country name."
+                  },
+                  "identifier": {
+                    "type": "string",
+                    "description": "Optional exact identifier (passport, tax ID, IMO, 20-char LEI, regulatory reference, or crypto wallet address) for O(log n) guaranteed matching."
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "global_sanctions",
+                        "export_controls",
+                        "regulatory_debarment",
+                        "disqualified_directors",
+                        "peps",
+                        "maritime"
+                      ]
+                    },
+                    "example": [
+                      "global_sanctions",
+                      "export_controls",
+                      "regulatory_debarment"
+                    ],
+                    "description": "Optional high-level coverage category filter (global_sanctions, export_controls, regulatory_debarment, disqualified_directors, maritime; legacy slug 'peps' accepted for compatibility)."
+                  },
+                  "min_score": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 1,
+                    "default": 0.55,
+                    "example": 0.55,
+                    "description": "Minimum confidence threshold (0.1–1.0)."
+                  },
+                  "name_match_boosting_threshold": {
+                    "type": "number",
+                    "minimum": 0.7,
+                    "maximum": 1,
+                    "example": 0.93,
+                    "description": "Optional name-similarity floor (0.70–1.0). When met without a DOB or entity-type conflict, overrides secondary country-mismatch penalties so strong name hits are never missed."
+                  },
+                  "suppressed_matches": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "description": "Optional list of previously cleared false positives anchored to (canonical_id, record_hash). Unchanged records are suppressed from is_match/risk_level; if the upstream record_hash changes, the match automatically re-alerts with a suppression_reopened factor.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "canonical_id",
+                        "record_hash"
+                      ],
+                      "properties": {
+                        "canonical_id": {
+                          "type": "string",
+                          "example": "cdp_01a8f92c"
+                        },
+                        "record_hash": {
+                          "type": "string",
+                          "example": "hash_v1_abc12345"
+                        }
+                      }
+                    }
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25,
+                    "default": 10,
+                    "example": 10,
+                    "description": "Maximum number of ranked matches returned (1–25)."
+                  },
+                  "include_false_positives": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "When true, retains DOB/type-conflicted candidates annotated with LIKELY_FALSE_POSITIVE_* analyst justifications."
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Persist an immutable screening receipt retrievable via GET /v1/audit/{auditId}."
+                  }
+                }
+              },
+              "example": {
+                "case_id": "kyc-case-2026-0042",
+                "name": "Example Holdings Ltd",
+                "entity_type": "Organization",
+                "country": "GB",
+                "min_score": 0.55,
+                "limit": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Explainable screening results with risk_level, coverage_categories, match_explanation.factors[], dataset SHA-256 provenance, and immutable audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "RFC 9457 validation error (invalid payload or parameter bounds)."
+          }
+        }
+      }
+    },
+    "/v1/screen/person": {
+      "post": {
+        "tags": [
+          "Sanctions & AML Screening"
+        ],
+        "operationId": "screen_person",
+        "summary": "Screen an individual (KYC / AML) against global sanctions & watchlists",
+        "description": "Focused convenience alias for POST /v1/screen/entity that enforces entity_type: 'Individual'. Supports multilingual transliteration, phonetic matching, DOB false-positive conflict suppression, ?format=ftm output, and immutable aud_* receipts.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "ftm"
+              ],
+              "default": "standard"
+            },
+            "example": "standard",
+            "description": "Output schema: 'standard' or 'ftm' (FollowTheMoney JSON)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "example": "kyc-person-2026-001"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200,
+                    "example": "Jane Doe"
+                  },
+                  "birth_date": {
+                    "type": "string",
+                    "example": "1984-06-15"
+                  },
+                  "birth_year": {
+                    "type": "integer",
+                    "minimum": 1880,
+                    "maximum": 2026,
+                    "example": 1984
+                  },
+                  "country": {
+                    "type": "string",
+                    "example": "GB"
+                  },
+                  "identifier": {
+                    "type": "string",
+                    "description": "Optional passport or national tax ID for exact matching."
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "global_sanctions",
+                        "export_controls",
+                        "regulatory_debarment",
+                        "disqualified_directors",
+                        "peps",
+                        "maritime"
+                      ]
+                    }
+                  },
+                  "min_score": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 1,
+                    "default": 0.55,
+                    "example": 0.55
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25,
+                    "default": 10,
+                    "example": 10
+                  },
+                  "include_false_positives": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              },
+              "example": {
+                "case_id": "kyc-person-2026-001",
+                "name": "Jane Doe",
+                "birth_year": 1984,
+                "country": "GB",
+                "min_score": 0.55,
+                "limit": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Individual screening results with match_explanation.factors[] and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "RFC 9457 validation error."
+          }
+        }
+      }
+    },
+    "/v1/screen/organization": {
+      "post": {
+        "tags": [
+          "Sanctions & AML Screening"
+        ],
+        "operationId": "screen_organization",
+        "summary": "Screen a company or organization against global sanctions & watchlists",
+        "description": "Focused convenience alias for POST /v1/screen/entity that enforces entity_type: 'Organization'. Useful for vendor, merchant, and counterparty onboarding when LEI ownership traversal is not required.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "ftm"
+              ],
+              "default": "standard"
+            },
+            "example": "standard",
+            "description": "Output schema: 'standard' or 'ftm' (FollowTheMoney JSON)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "example": "kyb-org-2026-008"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200,
+                    "example": "Example Holdings Ltd"
+                  },
+                  "country": {
+                    "type": "string",
+                    "example": "GB"
+                  },
+                  "identifier": {
+                    "type": "string",
+                    "description": "Optional LEI, registration number, or tax ID."
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "global_sanctions",
+                        "export_controls",
+                        "regulatory_debarment",
+                        "disqualified_directors",
+                        "peps",
+                        "maritime"
+                      ]
+                    }
+                  },
+                  "min_score": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 1,
+                    "default": 0.55,
+                    "example": 0.55
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25,
+                    "default": 10,
+                    "example": 10
+                  },
+                  "include_false_positives": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              },
+              "example": {
+                "case_id": "kyb-org-2026-008",
+                "name": "Example Holdings Ltd",
+                "country": "GB",
+                "min_score": 0.55,
+                "limit": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Organization screening results with risk_level and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "RFC 9457 validation error."
+          }
+        }
+      }
+    },
+    "/v1/screen/export-controls": {
+      "post": {
+        "tags": [
+          "Sanctions & AML Screening"
+        ],
+        "operationId": "screen_export_controls",
+        "summary": "Screen a counterparty strictly against export-control & dual-use restrictions",
+        "description": "Focused convenience alias for POST /v1/screen/entity that pushes has_export_controls = 1 directly into edge candidate retrieval and enforces categories: ['export_controls']. Returns export licensing flags and explainable match metadata for trade-compliance workflows.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "ftm"
+              ],
+              "default": "standard"
+            },
+            "example": "standard",
+            "description": "Output schema: 'standard' or 'ftm' (FollowTheMoney JSON)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "example": "trade-exp-2026-014"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200,
+                    "example": "Sample Components Ltd"
+                  },
+                  "entity_type": {
+                    "type": "string",
+                    "enum": [
+                      "Individual",
+                      "Organization",
+                      "Vessel",
+                      "Aircraft",
+                      "Any"
+                    ],
+                    "default": "Any"
+                  },
+                  "country": {
+                    "type": "string",
+                    "example": "DE"
+                  },
+                  "identifier": {
+                    "type": "string"
+                  },
+                  "min_score": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 1,
+                    "default": 0.55,
+                    "example": 0.55
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25,
+                    "default": 10,
+                    "example": 10
+                  },
+                  "include_false_positives": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              },
+              "example": {
+                "case_id": "trade-exp-2026-014",
+                "name": "Sample Components Ltd",
+                "entity_type": "Organization",
+                "country": "DE",
+                "min_score": 0.55,
+                "limit": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Export-control screening matches with licensing indicators and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "RFC 9457 validation error."
+          }
+        }
+      }
+    },
+    "/v1/screen/company-kyb": {
+      "post": {
+        "tags": [
+          "KYB Ownership (50% Rule)"
+        ],
+        "operationId": "screen_company_kyb_ownership",
+        "summary": "Screen a company and traverse its ISO 17442 LEI parent ownership tree (50% Rule)",
+        "description": "KYB corporate risk tool. Resolves a company by legal name (with optional country filter) or 20-character ISO 17442 Legal Entity Identifier (LEI) against global corporate registry data, walks its direct parent and ultimate parent relationships (cached 24h at the edge when parent resolution succeeds), and screens every node against global sanctions data to flag indirect 50%-rule ownership exposure. Returns registry_available, registry_cache_hit, ownership_chain, indirect_sanctions_alert, and audit_id.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "example": "kyb-vendor-88"
+                  },
+                  "company_name": {
+                    "type": "string",
+                    "example": "Sample Trading Corp",
+                    "description": "Registered legal entity name."
+                  },
+                  "lei": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{20}$",
+                    "example": "5493001KJTIIGC8Y1R12",
+                    "description": "Optional 20-character ISO 17442 Legal Entity Identifier (LEI)."
+                  },
+                  "country": {
+                    "type": "string",
+                    "example": "DE",
+                    "description": "Optional ISO-2 jurisdiction code."
+                  },
+                  "min_score": {
+                    "type": "number",
+                    "default": 0.6,
+                    "example": 0.6
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              },
+              "example": {
+                "case_id": "kyb-vendor-88",
+                "company_name": "Sample Trading Corp",
+                "country": "DE"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ownership chain (TARGET, DIRECT_PARENT, ULTIMATE_PARENT), registry_available, registry_cache_hit, FIFTY_PERCENT_OWNERSHIP_RISK alerts, and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Provide at least one of company_name or valid 20-char lei."
+          }
+        }
+      }
+    },
+    "/v1/screen/crypto/batch": {
+      "post": {
+        "tags": [
+          "Crypto, Banking & Digital Identifiers"
+        ],
+        "operationId": "screen_crypto_batch",
+        "summary": "Batch screen 1–50 blockchain wallet addresses in a single high-speed query",
+        "description": "Screens up to 50 blockchain wallet addresses across major blockchains including BTC, ETH, TRX, USDT, SOL, XMR, LTC in one indexed SQL query (<2ms CPU). Returns per-address sanctioned status, detected chain format (EVM, BTC_BECH32, BTC_BASE58, TRX, SOL, XMR, LTC, XRP), risk_level, matches, a single batch audit_id, and X-RapidAPI-Billing metering header.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "addresses"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "example": "tx-block-2026-09"
+                  },
+                  "addresses": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "minLength": 16,
+                      "maxLength": 128
+                    },
+                    "example": [
+                      "0x0000000000000000000000000000000000000000",
+                      "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+                    ]
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ordered per-address screening results with chain classification, sanctioned_count, and batch audit_id.",
+            "headers": {
+              "X-RapidAPI-Billing": {
+                "description": "Per-entity metering header for RapidAPI Custom Quota billing (format: EntitiesScreened=<N>).",
+                "schema": {
+                  "type": "string",
+                  "example": "EntitiesScreened=2"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Provide 1–50 valid blockchain addresses (16–128 characters each)."
+          }
+        }
+      }
+    },
+    "/v1/screen/crypto/{address}": {
+      "get": {
+        "tags": [
+          "Crypto, Banking & Digital Identifiers"
+        ],
+        "operationId": "screen_crypto_wallet",
+        "summary": "Instant sanctioned crypto wallet check across major blockchains (BTC, ETH, TRX, USDT, SOL, XMR, LTC)",
+        "description": "Performs an O(log n) B-tree lookup on a blockchain address (case-preserving for Base58 BTC/TRX/SOL, lowercased for EVM 0x addresses) against indexed sanctioned digital currency addresses. Returns sanctioned boolean, detected or indexed chain, linked entity profile, and immutable audit_id.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "example": "0x0000000000000000000000000000000000000000",
+            "description": "Blockchain wallet address across major blockchains including BTC, ETH, TRX, USDT, SOL, XMR, LTC."
+          },
+          {
+            "name": "record_audit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "example": true,
+            "description": "Set to false to skip writing an audit log receipt for this lookup."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanctioned boolean, chain name/format, linked entity match, and SHA-256 audit receipt."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid crypto wallet address length."
+          }
+        }
+      }
+    },
+    "/v1/screen/bic/{bic}": {
+      "get": {
+        "tags": [
+          "Crypto, Banking & Digital Identifiers"
+        ],
+        "operationId": "screen_bic",
+        "summary": "ISO 9362 SWIFT/BIC financial institution sanctions screening",
+        "description": "Validates an 8- or 11-character ISO 9362 SWIFT/BIC code and screens both the specific branch BIC and its 8-character head-office root BIC against indexed sanctioned bank identifiers.",
+        "parameters": [
+          {
+            "name": "bic",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{4}[A-Za-z]{2}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$"
+            },
+            "example": "EXMPGB2LXXX",
+            "description": "8- or 11-character ISO 9362 SWIFT/BIC code."
+          },
+          {
+            "name": "record_audit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "example": true,
+            "description": "Set to false to skip writing an audit log receipt for this lookup."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SWIFT/BIC sanction status, root_bic, branch_code, country_code, matches, and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid ISO 9362 SWIFT/BIC code."
+          }
+        }
+      }
+    },
+    "/v1/screen/email/{email}": {
+      "get": {
+        "tags": [
+          "Crypto, Banking & Digital Identifiers"
+        ],
+        "operationId": "screen_email",
+        "summary": "Normalized email address sanctions screening",
+        "description": "Validates and lowercases an email address and performs an O(log n) lookup against indexed sanctioned contact identifiers.",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "email"
+            },
+            "example": "compliance@example.com",
+            "description": "Email address to screen."
+          },
+          {
+            "name": "record_audit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "example": true,
+            "description": "Set to false to skip writing an audit log receipt for this lookup."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Email sanction status, domain, linked matches, and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid email address format."
+          }
+        }
+      }
+    },
+    "/v1/screen/domain/{domain}": {
+      "get": {
+        "tags": [
+          "Crypto, Banking & Digital Identifiers"
+        ],
+        "operationId": "screen_domain",
+        "summary": "Normalized corporate domain & hostname sanctions screening",
+        "description": "Normalizes a domain or URL to a bare lowercase hostname (stripping protocol, www., ports, and paths) and screens against indexed sanctioned corporate website and email domains while excluding generic consumer webmail providers from false-positive domain attribution.",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "example.com",
+            "description": "Bare hostname or domain (e.g., example.com)."
+          },
+          {
+            "name": "record_audit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "example": true,
+            "description": "Set to false to skip writing an audit log receipt for this lookup."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Domain sanction status, normalized bare hostname, linked matches, and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid hostname or domain format."
+          }
+        }
+      }
+    },
+    "/v1/screen/vessel/mmsi/{mmsi}": {
+      "get": {
+        "tags": [
+          "Maritime Screening"
+        ],
+        "operationId": "screen_vessel_mmsi",
+        "summary": "Maritime vessel sanctions screening by 9-digit MMSI number",
+        "description": "Validates a 9-digit Maritime Mobile Service Identity (MMSI), decodes the ITU Maritime Identification Digit (MID) flag-state indicator, and checks against indexed maritime sanctions designations.",
+        "parameters": [
+          {
+            "name": "mmsi",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(MMSI[\\s:-]*)?\\d{9}$"
+            },
+            "example": "235000001",
+            "description": "9-digit maritime MMSI number."
+          },
+          {
+            "name": "record_audit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "example": true,
+            "description": "Set to false to skip writing an audit log receipt for this lookup."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vessel sanction status, MMSI, MID flag ISO-2, vessel_info, matches, and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid 9-digit MMSI number."
+          }
+        }
+      }
+    },
+    "/v1/screen/vessel/{imo}": {
+      "get": {
+        "tags": [
+          "Maritime Screening"
+        ],
+        "operationId": "screen_vessel_imo",
+        "summary": "Maritime shadow-fleet vessel sanctions check by 7-digit IMO number",
+        "description": "Checks a maritime vessel IMO number (with or without 'IMO' prefix) against indexed maritime sanctions designations. Returns ISO weighted check-digit validity (imo_check_digit_valid), current owner/operator, current believed flag, vessel type, and previous_flags history for flag-hopping detection.",
+        "parameters": [
+          {
+            "name": "imo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "IMO9562233",
+            "description": "7-digit maritime IMO vessel number (e.g., IMO9562233 or 9562233)."
+          },
+          {
+            "name": "record_audit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "example": true,
+            "description": "Set to false to skip writing an audit log receipt for this lookup."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vessel sanction status, imo_check_digit_valid, shadow-fleet flag history, owner metadata, and audit_id."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid 7-digit IMO number."
+          }
+        }
+      }
+    },
+    "/v1/screen/batch": {
+      "post": {
+        "tags": [
+          "Sanctions & AML Screening"
+        ],
+        "operationId": "screen_entities_batch",
+        "summary": "Batch screen up to 25 people, companies, or vessels in a single API call",
+        "description": "Executes coalesced edge batch screening across up to 25 entities in one request with per-item case_id correlation, is_match boolean, threshold_used, risk_level, explainable match results, a single batch-level audit_id, and X-RapidAPI-Billing per-entity metering.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "entities"
+                ],
+                "properties": {
+                  "entities": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 25,
+                    "items": {
+                      "$ref": "#/paths/~1v1~1screen~1entity/post/requestBody/content/application~1json/schema"
+                    }
+                  },
+                  "record_audit": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Persist a single batch-level audit receipt retrievable via GET /v1/audit/{auditId}."
+                  }
+                }
+              },
+              "example": {
+                "entities": [
+                  {
+                    "case_id": "b-1",
+                    "name": "Jane Doe",
+                    "entity_type": "Individual",
+                    "birth_year": 1984
+                  },
+                  {
+                    "case_id": "b-2",
+                    "name": "Sample Logistics LLC",
+                    "entity_type": "Organization"
+                  }
+                ],
+                "record_audit": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ordered array of screening results matching each input entity plus batch-level audit_id.",
+            "headers": {
+              "X-RapidAPI-Billing": {
+                "description": "Per-entity metering header for RapidAPI Custom Quota billing (format: EntitiesScreened=<N>).",
+                "schema": {
+                  "type": "string",
+                  "example": "EntitiesScreened=2"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Batch size must be between 1 and 25 valid entities."
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "tags": [
+          "Monitoring, Risk & Audit"
+        ],
+        "operationId": "get_status",
+        "summary": "Check screening service availability (minimal health ping)",
+        "description": "Short alias for GET /v1/lists/status. Executes a lightweight database connectivity check and returns HTTP 200 { \"status\": \"ok\" } when healthy, or HTTP 503 { \"status\": \"unavailable\" } when degraded.",
+        "responses": {
+          "200": {
+            "description": "Screening datastore is healthy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "503": {
+            "description": "Screening datastore is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "unavailable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lists/status": {
+      "get": {
+        "tags": [
+          "Monitoring, Risk & Audit"
+        ],
+        "operationId": "get_service_status",
+        "summary": "Check screening datastore availability (minimal health ping)",
+        "description": "Executes a lightweight database connectivity check and returns HTTP 200 { \"status\": \"ok\" } when healthy, or HTTP 503 { \"status\": \"unavailable\" } when degraded.",
+        "responses": {
+          "200": {
+            "description": "Screening datastore is healthy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "503": {
+            "description": "Screening datastore is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "unavailable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/{auditId}": {
+      "get": {
+        "tags": [
+          "Monitoring, Risk & Audit"
+        ],
+        "operationId": "get_audit_receipt",
+        "summary": "Retrieve an immutable compliance screening audit receipt by audit_id",
+        "description": "Fetches the stored screening receipt proving what query hash was screened, when, against which exact SHA-256 dataset snapshot, and the resulting risk_level and matched entity IDs. Scoped per subscriber tenant when X-RapidAPI-User is present.",
+        "parameters": [
+          {
+            "name": "auditId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^aud_[a-zA-Z0-9_]{12,40}$"
+            },
+            "example": "aud_9f4c2b81e70a4d12",
+            "description": "Audit receipt identifier returned by any screening endpoint (prefixed with 'aud_')."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored immutable compliance audit receipt."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "404": {
+            "description": "Audit ID not found."
+          },
+          "422": {
+            "description": "Invalid audit_id format."
+          }
+        }
+      }
+    },
+    "/v1/audit/{auditId}/certificate": {
+      "get": {
+        "tags": [
+          "Monitoring, Risk & Audit"
+        ],
+        "operationId": "get_audit_certificate",
+        "summary": "Generate a verifiable Compliance Screening Clearance Certificate (JSON or printable HTML)",
+        "description": "Produces a regulator-ready clearance certificate containing certificate_version, audit_id, screened_at_utc, endpoint, risk_level, match_count, dataset_sha256, deterministic SHA-256 verification_digest, and optional HMAC-SHA256 signature. Pass ?format=html for a printable HTML5 attestation document.",
+        "parameters": [
+          {
+            "name": "auditId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^aud_[a-zA-Z0-9_]{12,40}$"
+            },
+            "example": "aud_9f4c2b81e70a4d12",
+            "description": "Audit receipt identifier prefixed with 'aud_'."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "html"
+              ],
+              "default": "json"
+            },
+            "example": "json",
+            "description": "Output representation: 'json' (default) or 'html' (printable HTML certificate)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verifiable compliance screening clearance certificate in JSON or printable HTML format."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "404": {
+            "description": "Audit ID not found."
+          },
+          "422": {
+            "description": "Invalid audit_id or unsupported format parameter."
+          }
+        }
+      }
+    },
+    "/v1/changes": {
+      "get": {
+        "tags": [
+          "Monitoring, Risk & Audit"
+        ],
+        "operationId": "get_entity_changes",
+        "summary": "Poll the sanitized ongoing-monitoring changelog of added, updated, and removed designations",
+        "description": "Enables automated perpetual KYC / ongoing monitoring without re-screening unchanged customer portfolios. Returns sanitized entity change events (canonical_id, change_type, entity_type, coverage_categories, changed_at_utc, dataset_sha256) retained for 90 days.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-12-01T00:00:00Z",
+            "description": "Optional ISO-8601 UTC timestamp to return changes on or after this instant (ordered chronologically)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "example": 50,
+            "description": "Maximum change entries returned per page (1–100)."
+          },
+          {
+            "name": "change_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "added",
+                "updated",
+                "removed"
+              ]
+            },
+            "description": "Optional filter by change event type."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized entity changelog entries, has_more indicator, and dataset SHA-256."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid since, limit, or change_type parameter."
+          }
+        }
+      }
+    },
+    "/v1/jurisdictions/{iso2}": {
+      "get": {
+        "tags": [
+          "Monitoring, Risk & Audit"
+        ],
+        "operationId": "get_jurisdiction_risk",
+        "summary": "Retrieve a live compliance risk profile for an ISO 3166-1 alpha-2 country code",
+        "description": "Computes an instant jurisdiction exposure breakdown directly from indexed compliance records, returning total_entities, sanctioned_entities, export_control_entities, maritime_vessels, secondary_sanctions_entities, crypto_linked_entities, risk_tier, and dataset_sha256.",
+        "parameters": [
+          {
+            "name": "iso2",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "GB",
+            "description": "2-letter ISO 3166-1 alpha-2 country code."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jurisdiction risk profile counts, risk_tier, and dataset SHA-256."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          },
+          "422": {
+            "description": "Invalid 2-letter ISO-2 country code."
+          }
+        }
+      }
+    },
+    "/v1/mcp": {
+      "post": {
+        "tags": [
+          "AI & MCP"
+        ],
+        "operationId": "mcp_jsonrpc",
+        "summary": "Streamable HTTP Model Context Protocol (MCP) JSON-RPC 2.0 endpoint",
+        "description": "Native Streamable HTTP MCP transport for AI agents (Claude, ChatGPT, LangChain, CrewAI, n8n, Cursor). Supports initialize, notifications/initialized, ping, tools/list, and tools/call across 10 compliance screening tools. Public server metadata is discoverable at GET /.well-known/mcp.json.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "jsonrpc",
+                  "method"
+                ],
+                "properties": {
+                  "jsonrpc": {
+                    "type": "string",
+                    "enum": [
+                      "2.0"
+                    ]
+                  },
+                  "id": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "initialize",
+                      "notifications/initialized",
+                      "ping",
+                      "tools/list",
+                      "tools/call"
+                    ]
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                }
+              },
+              "example": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/list"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 2.0 response payload."
+          },
+          "202": {
+            "description": "Notification accepted."
+          },
+          "400": {
+            "description": "JSON-RPC parse or invalid-request error."
+          },
+          "403": {
+            "description": "RFC 9457 forbidden error (RapidAPI gateway authentication required)."
+          }
+        }
+      }
+    }
+  }
+}
