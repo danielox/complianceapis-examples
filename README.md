@@ -6,7 +6,7 @@ Official open-source examples, copy-paste Python & TypeScript scripts, lightweig
 Before your app signs up a user, pays a vendor, sends crypto, or ships goods, you want to check that the person, company, bank, wallet, website, or ship is not on a government sanctions or restricted list. You send one HTTP request, and ComplianceAPIs sends back a clear `yes`/`no` answer (`is_match`), a risk level (`CLEAR`, `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`), a human-readable explanation of *why*, and a proof receipt ID (`audit_id`).
 
 - **Website & Docs:** https://complianceapis.com/developers
-- **Free Sandbox ($0/month, 100 calls/month):** https://complianceapis.com/pricing
+- **Plans & Pricing (Pro $29/mo, Ultra $79/mo, Mega $199/mo — cancel anytime):** https://complianceapis.com/pricing
 - **9 Step-by-Step Ecosystem Tutorials (n8n, Zapier, Make, Stripe, HubSpot, Salesforce, Sheets, Web3, MCP):** https://complianceapis.com/integrations
 - **Free Format Validators (Crypto, BIC, IMO, LEI — no key needed):** https://complianceapis.com/tools
 - **OpenAPI 3.1 Spec:** https://complianceapis.com/openapi.json
@@ -50,10 +50,10 @@ Before your app signs up a user, pays a vendor, sends crypto, or ships goods, yo
 
 ## 3-Minute Setup (Start Here if You Are New)
 
-### Step 1: Get your free API key
+### Step 1: Get your API key
 1. Open the [RapidAPI Pricing Page](https://rapidapi.com/compiance-apis-compiance-apis-default/api/compliance-data-provider/pricing).
-2. Click **Subscribe** on the **Basic ($0/month)** plan (100 hard-limited calls/month).
-   - *Good to know:* Batch endpoints (`/v1/screen/batch`, `/v1/screen/crypto/batch`) and parent-company KYB (`/v1/screen/company-kyb`) require a **Pro / Ultra / Mega** plan. Everything else works on the free **Basic** plan.
+2. Subscribe to **Pro ($29/month)**, **Ultra ($79/month)**, or **Mega ($199/month)** — billed month-to-month, cancel anytime.
+   - *Good to know:* Every plan unlocks **all 20 endpoints**, including batch screening (`/v1/screen/batch`, `/v1/screen/crypto/batch`) and parent-company KYB (`/v1/screen/company-kyb`).
 3. Copy your **`x-rapidapi-key`** from any code snippet on the RapidAPI Playground.
 
 ### Step 2: Save your key in your terminal (never paste it into GitHub!)
@@ -567,8 +567,6 @@ print(json.dumps(cert.json(), indent=2))
 <a id="py-7-check-a-company--hidden-parent-owners-kyb-50-rule"></a>
 ### 7. Check a Company & Hidden Parent Owners (KYB 50% Rule)
 
-> **Plan required:** Pro / Ultra / Mega. (On the free Basic plan, use `/v1/screen/organization` for direct company checks.)
-
 Even if a company name looks completely clean, regulations often restrict it if a **parent company** that owns 50%+ is sanctioned. This endpoint looks up the company's official ISO 17442 LEI corporate tree and screens the company, its direct parent, and its ultimate parent automatically.
 
 ```python
@@ -656,7 +654,7 @@ if data["indirect_sanctions_alert"]:
 <a id="py-8-screen-up-to-25-people-or-50-wallets-at-once-batch"></a>
 ### 8. Screen Up to 25 People or 50 Wallets at Once (Batch)
 
-> **Plan required:** Pro / Ultra / Mega. Each item in the batch counts as 1 screened entity on your plan quota (returned in the `X-RapidAPI-Billing: EntitiesScreened=<N>` response header).
+Each item in the batch counts as 1 screened entity on your plan quota (returned in the `X-RapidAPI-Billing: EntitiesScreened=<N>` response header).
 
 ```python
 import os
@@ -927,8 +925,8 @@ screenSignupUser("Jane Doe", 1988, "GB").then(console.log).catch(console.error);
 <a id="ts-3-check-a-crypto-wallet--batch-of-wallets"></a>
 ### 3. Check a Crypto Wallet & Batch of Wallets
 
-- **Single wallet (`GET /v1/screen/crypto/{address}`):** Works on the free **Basic** plan.
-- **Batch up to 50 wallets (`POST /v1/screen/crypto/batch`):** Requires **Pro / Ultra / Mega**.
+- **Single wallet (`GET /v1/screen/crypto/{address}`):** Screen one wallet address at a time.
+- **Batch up to 50 wallets (`POST /v1/screen/crypto/batch`):** Screen up to 50 addresses in one request.
 
 ```typescript
 const BASE_URL = "https://compliance-data-provider.p.rapidapi.com";
@@ -939,14 +937,14 @@ const HEADERS = {
 };
 
 async function checkWallets() {
-  // Single check (works on free Basic plan)
+  // Single check
   const singleRes = await fetch(
     `${BASE_URL}/v1/screen/crypto/0x000000000000000000000000000000000000dEaD`,
     { headers: HEADERS }
   );
   console.log("Single:", await singleRes.json());
 
-  // Batch check up to 50 wallets (Pro / Ultra / Mega plan)
+  // Batch check up to 50 wallets
   const batchRes = await fetch(`${BASE_URL}/v1/screen/crypto/batch`, {
     method: "POST",
     headers: HEADERS,
@@ -1049,8 +1047,6 @@ checkIdentifiers().catch(console.error);
 
 <a id="ts-5-check-a-company--parent-owners-kyb-50-rule"></a>
 ### 5. Check a Company & Parent Owners (KYB 50% Rule)
-
-> **Plan required:** Pro / Ultra / Mega.
 
 ```typescript
 import { ComplianceClient } from "./sdk/typescript/compliance-client";
@@ -1305,7 +1301,7 @@ All errors return clean JSON so you can debug in seconds:
 **How to fix:**
 1. Check that you are calling `https://compliance-data-provider.p.rapidapi.com` (NOT `api.complianceapis.com` directly).
 2. Make sure **both** `x-rapidapi-key` and `x-rapidapi-host: compliance-data-provider.p.rapidapi.com` are set.
-3. On the free **Basic** plan, remember `/v1/screen/batch`, `/v1/screen/crypto/batch`, and `/v1/screen/company-kyb` are restricted to paid plans.
+3. Confirm your RapidAPI subscription (Pro, Ultra, or Mega) is active.
 
 ### `422 Unprocessable Entity` — Something in your input is invalid
 ```json
@@ -1319,7 +1315,7 @@ All errors return clean JSON so you can debug in seconds:
 **How to fix:** Read the `detail` message — common culprits are a 1-letter `name`, a `birth_year` in the future, an LEI that isn't 20 characters, or an IMO that isn't 7 digits.
 
 ### `429 Too Many Requests` — Quota or rate limit reached
-**How to fix:** You used your monthly call limit (100/month on Basic) or sent too many requests per second. Upgrade on RapidAPI or add `?record_audit=false` during testing if you only need to avoid creating test receipts.
+**How to fix:** You hit your per-second rate limit (`5` req/s on Pro, `15` req/s on Ultra, `40` req/s on Mega). Space requests out slightly, use batch endpoints (`25` entities or `50` wallets per call), or upgrade your plan on RapidAPI.
 
 ### `5xx Server Error` — Rare temporary glitch
 **How to fix:** Wait 0.5 seconds and retry once (both included clients in `sdk/` already retry automatically with backoff).
